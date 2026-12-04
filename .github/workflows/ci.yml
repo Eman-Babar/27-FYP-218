@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main, add-lint]
+    branches: [main, add-lint, twelve-factor-1148]
   pull_request:
-    branches: [main, add-lint]
+    branches: [main]
   schedule:
     - cron: '0 2 * * *'
-
 jobs:
   lint:
     name: lint
@@ -34,17 +33,18 @@ jobs:
       - name: Run tests and coverage
         run: make coverage
       - uses: actions/upload-artifact@v4
-          with:
-            name: coverage
-            path: coverage/lcov.info
-            if-no-files-found: error
-       - name: Smoke test
-          run: |
-            PORT=8080 APP_ENV=ci node tools/server.js &
-            SERVER_PID=$!
-            trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-            curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 \
-              http://localhost:8080/health
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+
+      - name: Smoke test
+        run: |
+          PORT=8080 APP_ENV=ci node tools/server.js &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 \
+            http://localhost:8080/health
           path: coverage/lcov.info
           if-no-files-found: error
 
