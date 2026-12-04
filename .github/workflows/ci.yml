@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, add-lint, twelve-factor-1132]
+    branches: [main, add-lint]
   pull_request:
     branches: [main, add-lint]
   schedule:
