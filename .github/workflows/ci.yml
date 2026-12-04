@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, add-lint]
+    branches: [main, add-lint, twelve-factor-1132]
   pull_request:
     branches: [main, add-lint]
   schedule:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Run lint
         run: make lint
@@ -29,10 +29,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Run tests and coverage
         run: make coverage
+      - name: smoke test
+        run: |
+          PORT=8080 APP_ENV=ci node tools/server.js &
+          curl --fail --silent --retry 5 --retry-connrefused --retry-delay 1 \
+            http://localhost:8080/health
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -66,7 +71,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Build and package
         run: make package
@@ -84,7 +89,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Install dependencies
         run: npm ci
