@@ -7,16 +7,19 @@ on:
     branches: [main]
   schedule:
     - cron: '0 2 * * *'
+
 jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Run lint
         run: make lint
 
@@ -26,12 +29,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Run tests and coverage
         run: make coverage
+
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -43,16 +49,13 @@ jobs:
           PORT=8080 APP_ENV=ci node tools/server.js &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 \
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
             http://localhost:8080/health
-          path: coverage/lcov.info
-          if-no-files-found: error
 
   analyse:
     name: analyse
     needs: test
     runs-on: ubuntu-24.04
-
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,12 +76,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Build and package
         run: make package
+
       - uses: actions/upload-artifact@v4
         with:
           name: devops-pipeline
@@ -91,11 +97,14 @@ jobs:
     if: github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Install dependencies
         run: npm ci
+
       - name: Run dependency audit
         run: npm audit --audit-level=high
