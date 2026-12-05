@@ -50,5 +50,3 @@ package: test
 	npm pack
 
 ci: clean deps check lint test package
-serve: build ## run the site as a service (settings from the environment)
-	node tools/server.js

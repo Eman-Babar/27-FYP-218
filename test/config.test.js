@@ -1,5 +1,4 @@
 // test/config.test.js — config is read from whatever environment we pass in.
-// test/config.test.js
 
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -15,14 +14,12 @@ test('defaults when nothing is set', () => {
 
 test('the environment overrides the defaults', () => {
   const config = loadConfig({
-  const c = loadConfig({
     PORT: '8080',
     SITE_DIR: 'public',
     APP_ENV: 'qa'
   });
 
   assert.deepStrictEqual(config, {
-  assert.deepStrictEqual(c, {
     port: 8080,
     siteDir: 'public',
     appEnv: 'qa'
