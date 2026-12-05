@@ -43,9 +43,10 @@ coverage: build
 clean:
 	rm -rf $(OUT_DIR) coverage *.tgz
 
+serve: build  ## run the site as a service (settings from the environment)
+	node tools/server.js
+
 package: test
 	npm pack
 
 ci: clean deps check lint test package
-serve: build ## run the site as a service (settings from the environment)
-	node tools/server.js

@@ -1,4 +1,4 @@
-// test/server.test.js
+// test/server.test.js — starts the real server and talks HTTP to it.
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -6,27 +6,21 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { once } = require('events');
-
 const { start, shutdown } = require('../tools/server');
 
-let server, base;
+let server;
+let base;
 
 before(async () => {
-  const siteDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'site-')
-  );
+  const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
 
   fs.writeFileSync(
     path.join(siteDir, 'hello.html'),
     '<h1>Hello</h1>'
   );
 
-  // OS selects a free port.
-  server = start({
-    port: 0,
-    siteDir,
-    appEnv: 'test'
-  });
+  // Port 0 lets the operating system select a free port.
+  server = start({ port: 0, siteDir, appEnv: 'test' });
 
   await once(server, 'listening');
 
@@ -53,25 +47,14 @@ test('a built page is served as HTML', async () => {
   const res = await fetch(`${base}/hello.html`);
 
   assert.strictEqual(res.status, 200);
-
-  assert.match(
-    res.headers.get('content-type'),
-    /text\/html/
-  );
-
-  assert.match(
-    await res.text(),
-    /<h1>Hello<\/h1>/
-  );
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  assert.match(await res.text(), /<h1>Hello<\/h1>/);
 });
 
 test('the home page links to every page', async () => {
   const res = await fetch(`${base}/`);
 
-  assert.match(
-    await res.text(),
-    /<a href="\/hello.html">/
-  );
+  assert.match(await res.text(), /<a href="\/hello.html">/);
 });
 
 test('a missing page is a 404', async () => {
