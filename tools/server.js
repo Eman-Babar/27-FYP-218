@@ -41,6 +41,12 @@ function createServer(config) {
       });
 
       res.end(JSON.stringify({ 
+    if (pathname === '/health') {
+      res.writeHead(200, {
+        'content-type': 'application/json'
+      });
+
+      res.end(JSON.stringify({
         status: 'ok',
         version,
         env: config.appEnv
@@ -56,6 +62,14 @@ function createServer(config) {
         );
 
         const links = pages.map((p) => `<p><a href="/${p}">${p}</a></p>`
+    if (pathname === '/') {
+      fs.readdir(config.siteDir, (err, names) => {
+        const pages = (names || []).filter(
+          (n) => n.endsWith('.html')
+        );
+
+        const links = pages.map(
+          (p) => `<p><a href="/${p}">${p}</a></p>`
         );
 
         sendHtml(res, links.join('\n'));
@@ -65,6 +79,7 @@ function createServer(config) {
     }
 
     // Serve individual HTML files safely
+    // Security: prevent accessing files outside siteDir.
     const name = path.basename(pathname);
 
     fs.readFile(path.join(config.siteDir, name), (err, body) => {
@@ -118,6 +133,24 @@ function shutdown(server, signal) {
 module.exports = {createServer, start, shutdown};
 
 // Run only when executed directly
+// Graceful shutdown.
+function shutdown(server, signal) {
+  log({
+    msg: 'shutting down',
+    signal
+  });
+
+  server.close(() => log({
+    msg: 'stopped'
+  }));
+}
+
+module.exports = {
+  createServer,
+  start,
+  shutdown
+};
+
 if (require.main === module) {
   let config;
 

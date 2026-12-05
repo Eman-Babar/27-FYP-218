@@ -7,6 +7,7 @@
     "test": "test"
   },
   "scripts": {
+    "start": "node tools/server.js",
     "test": "node --test",
     "build": "node tools/build.js",
     "lint": "eslint .",

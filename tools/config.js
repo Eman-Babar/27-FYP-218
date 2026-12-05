@@ -1,5 +1,7 @@
 // tools/config.js — every setting comes from the environment (factor III).
 // The same code runs on a laptop, in CI and in production; only these change.
+// tools/config.js
+// Every setting comes from the environment.
 
 function loadConfig(env = process.env) {
   const port = Number(env.PORT ?? 3000);
