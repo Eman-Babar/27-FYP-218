@@ -47,3 +47,5 @@ package: test
 	npm pack
 
 ci: clean deps check lint test package
+serve: node_modules
+	npm start

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Run lint
         run: make lint
@@ -29,10 +29,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Run tests and coverage
         run: make coverage
+
+      - name: Smoke test HTTP server
+        run: |
+          PORT=3000 node tools/server.js > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:3000/health | grep -q '"status":"ok"'; then
+              echo "Smoke test passed"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat server.log
+          echo "Smoke test failed"
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -64,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Build and package
         run: make package
@@ -82,7 +100,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Install dependencies
         run: npm ci
