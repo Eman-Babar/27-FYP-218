@@ -4,7 +4,7 @@ OUT_DIR := out
 SOURCES := $(wildcard $(SRC_DIR)/*.md)
 OUTPUTS := $(patsubst $(SRC_DIR)/%.md,$(OUT_DIR)/%.html,$(SOURCES))
 
-.PHONY: all build check deps lint test coverage clean package ci
+.PHONY: all build check deps lint test coverage clean package ci serve
 
 all: check test
 

@@ -1,8 +1,37 @@
-
-const test = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { loadConfig } = require("../tools/config");
 
-test("default port should be 3000", () => {
+test("defaults when nothing is set", () => {
+  assert.deepStrictEqual(loadConfig({}), {
+    port: 3000,
+    siteDir: "out",
+    appEnv: "development"
+  });
+});
+
+test("the environment overrides the defaults", () => {
+  const config = loadConfig({
+    PORT: "8080",
+    SITE_DIR: "public",
+    APP_ENV: "qa"
+  });
+
+  assert.deepStrictEqual(config, {
+    port: 8080,
+    siteDir: "public",
+    appEnv: "qa"
+  });
+});
+
+test("a bad PORT stops the service before it starts", () => {
+  assert.throws(
+    () => loadConfig({ PORT: "eighty" }),
+    /PORT must be a whole/
+  );
+});
+
+test("default exported port should be 3000", () => {
   delete process.env.PORT;
 
   const configPath = require.resolve("../tools/config");

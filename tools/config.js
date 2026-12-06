@@ -1,11 +1,21 @@
-const port = Number(process.env.PORT || 3000);
+// Every setting comes from the environment.
 
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  console.error(JSON.stringify({
-    level: "error",
-    message: "Invalid PORT value"
-  }));
-  process.exit(1);
+function loadConfig(env = process.env) {
+  const port = Number(env.PORT ?? 3000);
+
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(
+      `PORT must be a whole number from 0 to 65535, got "${env.PORT}"`
+    );
+  }
+
+  return {
+    port,
+    siteDir: env.SITE_DIR || "out",
+    appEnv: env.APP_ENV || "development",
+  };
 }
 
-module.exports = { port };
+const config = loadConfig();
+
+module.exports = { ...config, loadConfig };

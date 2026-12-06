@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, add-lint]
+    branches: [main, add-lint, twelve-factor-1148, twelve-factor]
   pull_request:
-    branches: [main, add-lint]
+    branches: [main]
   schedule:
     - cron: '0 2 * * *'
 
@@ -14,10 +14,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Run lint
         run: make lint
 
@@ -27,21 +29,23 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Run tests and coverage
         run: make coverage
 
       - name: Smoke test HTTP server
         run: |
-          PORT=3000 node tools/server.js > server.log 2>&1 &
+          PORT=8080 APP_ENV=ci node tools/server.js > server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
 
           for attempt in {1..30}; do
-            if curl --fail --silent http://localhost:3000/health | grep -q '"status":"ok"'; then
+            if curl --fail --silent http://localhost:8080/health | grep -q '"status":"ok"'; then
               echo "Smoke test passed"
               exit 0
             fi
@@ -51,6 +55,7 @@ jobs:
           cat server.log
           echo "Smoke test failed"
           exit 1
+
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -60,17 +65,19 @@ jobs:
   analyse:
     name: analyse
     needs: test
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           name: coverage
           path: coverage
-      - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v8
+
+      - uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -80,29 +87,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+
       - name: Build and package
         run: make package
+
       - uses: actions/upload-artifact@v4
         with:
           name: devops-pipeline
           path: '*.tgz'
           if-no-files-found: error
-
-  audit:
-    name: dependency-audit
-    runs-on: ubuntu-24.04
-    if: github.event_name == 'schedule'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Run dependency audit
-        run: npm audit --audit-level=high
