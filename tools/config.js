@@ -1,6 +1,3 @@
-// tools/config.js — every setting comes from the environment (factor III).
-// The same code runs on a laptop, in CI and in production; only these change.
-// tools/config.js
 // Every setting comes from the environment.
 
 function loadConfig(env = process.env) {
@@ -14,9 +11,11 @@ function loadConfig(env = process.env) {
 
   return {
     port,
-    siteDir: env.SITE_DIR || 'out',
-    appEnv: env.APP_ENV || 'development',
+    siteDir: env.SITE_DIR || "out",
+    appEnv: env.APP_ENV || "development",
   };
 }
 
-module.exports = { loadConfig };
+const config = loadConfig();
+
+module.exports = { ...config, loadConfig };

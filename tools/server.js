@@ -1,22 +1,16 @@
 #!/usr/bin/env node
 
-// tools/server.js — serves the built pages over HTTP, the twelve-factor way:
-//   III  config from the environment       VII  binds the port it is given
-//   VI   keeps nothing between requests    IX   starts fast, stops cleanly
-//   XI   logs are one line per event, on standard output
-
-// tools/server.js — Twelve-Factor Service
-
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { loadConfig } = require('./config');
-const { version } = require('../package.json');
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { loadConfig } = require("./config");
+const { version } = require("../package.json");
 
 // Structured JSON logging
 function log(fields) {
   console.log(JSON.stringify({
     time: new Date().toISOString(),
+    level: "info",
     ...fields
   }));
 }
@@ -26,54 +20,53 @@ function createServer(config) {
   return http.createServer((req, res) => {
     const started = Date.now();
 
-    res.on('finish', () => log({
+    res.on("finish", () => log({
+      message: "HTTP request received",
       method: req.method,
       path: req.url,
       status: res.statusCode,
-      ms: Date.now() - started,
+      ms: Date.now() - started
     }));
 
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const { pathname } = new URL(req.url, "http://localhost");
 
-    // Health endpoint
-    if (pathname === '/health') {
-      res.writeHead(200, { 'content-type': 'application/json'
+    if (pathname === "/health") {
+      res.writeHead(200, {
+        "content-type": "application/json"
       });
 
-      res.end(JSON.stringify({ 
-        status: 'ok',
+      res.end(JSON.stringify({
+        status: "ok",
         version,
         env: config.appEnv
       }));
-
       return;
     }
 
-    // Homepage
-    if (pathname === '/') {
+    if (pathname === "/") {
       fs.readdir(config.siteDir, (err, names) => {
-        const pages = (names || []).filter((n) => n.endsWith('.html')
+        const pages = (names || []).filter((name) =>
+          name.endsWith(".html")
         );
 
-        const links = pages.map((p) => `<p><a href="/${p}">${p}</a></p>`
+        const links = pages.map((page) =>
+          `<p><a href="/${page}">${page}</a></p>`
         );
 
-        sendHtml(res, links.join('\n'));
+        sendHtml(res, links.join("\n"));
       });
-
       return;
     }
 
-    // Serve individual HTML files safely
     const name = path.basename(pathname);
 
     fs.readFile(path.join(config.siteDir, name), (err, body) => {
-      if (err || !name.endsWith('.html')) {
+      if (err || !name.endsWith(".html")) {
         res.writeHead(404, {
-          'content-type': 'text/plain'
+          "content-type": "text/plain"
         });
 
-        res.end('not found\n');
+        res.end("not found\n");
         return;
       }
 
@@ -85,7 +78,7 @@ function createServer(config) {
 // Send HTML response
 function sendHtml(res, body) {
   res.writeHead(200, {
-    'content-type': 'text/html; charset=utf-8'
+    "content-type": "text/html; charset=utf-8"
   });
 
   res.end(body);
@@ -96,10 +89,9 @@ function start(config) {
   const server = createServer(config);
 
   server.listen(config.port, () => log({
-    msg: 'listening',
+    message: "Server started",
     port: server.address().port,
-    env: config.appEnv,
-    startup_ms: Math.round(process.uptime() * 1000),
+    env: config.appEnv
   }));
 
   return server;
@@ -108,14 +100,16 @@ function start(config) {
 // Graceful shutdown
 function shutdown(server, signal) {
   log({
-    msg: 'shutting down', signal
+    message: "Shutting down",
+    signal
   });
 
-  server.close(() => log({msg: 'stopped'
-  }));
+  server.close(() => {
+    log({ message: "Server closed" });
+  });
 }
 
-module.exports = {createServer, start, shutdown};
+module.exports = { createServer, start, shutdown };
 
 // Run only when executed directly
 if (require.main === module) {
@@ -130,6 +124,6 @@ if (require.main === module) {
 
   const server = start(config);
 
-  process.on('SIGTERM', () => shutdown(server, 'SIGTERM'));
-  process.on('SIGINT', () => shutdown(server, 'SIGINT'));
+  process.on("SIGTERM", () => shutdown(server, "SIGTERM"));
+  process.on("SIGINT", () => shutdown(server, "SIGINT"));
 }

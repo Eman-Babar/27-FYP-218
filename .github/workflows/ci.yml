@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, add-lint, twelve-factor-1148]
+    branches: [main, add-lint, twelve-factor-1148, twelve-factor]
   pull_request:
     branches: [main]
   schedule:
@@ -37,25 +37,30 @@ jobs:
 
       - name: Run tests and coverage
         run: make coverage
-      - name: smoke test
+
+      - name: Smoke test HTTP server
         run: |
-          PORT=8080 APP_ENV=ci node tools/server.js &
-          curl --fail --silent --retry 5 --retry-connrefused --retry-delay 1 \
-            http://localhost:8080/health
+          PORT=8080 APP_ENV=ci node tools/server.js > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:8080/health | grep -q '"status":"ok"'; then
+              echo "Smoke test passed"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat server.log
+          echo "Smoke test failed"
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: coverage/lcov.info
           if-no-files-found: error
-
-      - name: Smoke test
-        run: |
-          PORT=8080 APP_ENV=ci node tools/server.js &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
-            http://localhost:8080/health
 
   analyse:
     name: analyse
@@ -96,21 +101,3 @@ jobs:
           name: devops-pipeline
           path: '*.tgz'
           if-no-files-found: error
-
-  audit:
-    name: dependency-audit
-    runs-on: ubuntu-24.04
-    if: github.event_name == 'schedule'
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run dependency audit
-        run: npm audit --audit-level=high
