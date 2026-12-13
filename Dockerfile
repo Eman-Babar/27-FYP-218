@@ -1,26 +1,26 @@
 
-# Dockerfile — Lab 09 model answer: small, cache-friendly, non-root.
-FROM node:24-alpine
+# Dockerfile - Lab 09 model answer
+FROM node:24.12-alpine
 
 WORKDIR /app
 
-# Dependencies first: this layer is rebuilt only when the lock file changes.
+# Dependencies first
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-# Copy application files.
+# Application code
 COPY tools ./tools
 COPY src ./src
 
-# Build HTML pages.
+# Build HTML pages
 RUN mkdir out && for f in src/*.md; do \
-      node tools/build.js "$f" "out/$(basename "$f" .md).html"; \
+    node tools/build.js "$f" "out/$(basename "$f" .md).html"; \
     done
 
 ENV PORT=3000
-
 EXPOSE 3000
 
+# Run as non-root
 USER node
 
 CMD ["node", "tools/server.js"]
