@@ -1,7 +1,10 @@
+
 // Every setting comes from the environment.
 
 function loadConfig(env = process.env) {
   const port = Number(env.PORT ?? 3000);
+  const siteDir = env.SITE_DIR || "out";
+  const appEnv = env.APP_ENV || "development";
 
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(
@@ -11,11 +14,13 @@ function loadConfig(env = process.env) {
 
   return {
     port,
-    siteDir: env.SITE_DIR || "out",
-    appEnv: env.APP_ENV || "development",
+    siteDir,
+    appEnv,
+    dbUrl: env.DB_URL || null
   };
 }
 
 const config = loadConfig();
 
 module.exports = { ...config, loadConfig };
+
