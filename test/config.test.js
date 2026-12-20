@@ -1,3 +1,4 @@
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadConfig } = require("../tools/config");
@@ -6,7 +7,8 @@ test("defaults when nothing is set", () => {
   assert.deepStrictEqual(loadConfig({}), {
     port: 3000,
     siteDir: "out",
-    appEnv: "development"
+    appEnv: "development",
+    dbUrl: null
   });
 });
 
@@ -14,13 +16,15 @@ test("the environment overrides the defaults", () => {
   const config = loadConfig({
     PORT: "8080",
     SITE_DIR: "public",
-    APP_ENV: "qa"
+    APP_ENV: "qa",
+    DB_URL: "postgres://test:test@localhost:5432/test"
   });
 
   assert.deepStrictEqual(config, {
     port: 8080,
     siteDir: "public",
-    appEnv: "qa"
+    appEnv: "qa",
+    dbUrl: "postgres://test:test@localhost:5432/test"
   });
 });
 
@@ -55,3 +59,4 @@ test("should use custom PORT value", () => {
   delete process.env.PORT;
   delete require.cache[configPath];
 });
+
