@@ -134,3 +134,69 @@ test("server starts from command line and responds to health checks", async () =
     }
   }
 });
+
+
+test("/visits returns 503 when no database counter is configured", async () => {
+  const res = await fetch(`${base}/visits`);
+
+  assert.equal(res.status, 503);
+
+  const body = await res.json();
+  assert.equal(body.error, "database not configured");
+});
+
+test("/visits returns the count and server hostname", async () => {
+  const counter = {
+    hit: async () => 5
+  };
+
+  const testServer = start({
+    port: 0,
+    siteDir: "out",
+    appEnv: "test"
+  }, counter);
+
+  await once(testServer, "listening");
+
+  try {
+    const url = `http://localhost:${testServer.address().port}`;
+    const res = await fetch(`${url}/visits`);
+
+    assert.equal(res.status, 200);
+
+    const body = await res.json();
+
+    assert.equal(body.visits, 5);
+    assert.equal(body.served_by, os.hostname());
+  } finally {
+    await new Promise((resolve) => testServer.close(resolve));
+  }
+});
+
+test("/visits returns 500 when the database counter fails", async () => {
+  const counter = {
+    hit: async () => {
+      throw new Error("database unavailable");
+    }
+  };
+
+  const testServer = start({
+    port: 0,
+    siteDir: "out",
+    appEnv: "test"
+  }, counter);
+
+  await once(testServer, "listening");
+
+  try {
+    const url = `http://localhost:${testServer.address().port}`;
+    const res = await fetch(`${url}/visits`);
+
+    assert.equal(res.status, 500);
+
+    const body = await res.json();
+    assert.equal(body.error, "database error");
+  } finally {
+    await new Promise((resolve) => testServer.close(resolve));
+  }
+});
