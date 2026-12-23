@@ -35,3 +35,8 @@ test('isDuplicate returns false when titles differ', () => {
 
   assert.equal(require('../tools/duplicates').isDuplicate(pageA, pageB), false);
 });
+test('isDuplicate returns false when a page is missing', () => {
+  const pageA = { title: 'Home' };
+
+  assert.equal(require('../tools/duplicates').isDuplicate(pageA, null), false);
+});

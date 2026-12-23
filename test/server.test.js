@@ -142,7 +142,7 @@ test("/visits returns 503 when no database counter is configured", async () => {
   assert.equal(res.status, 503);
 
   const body = await res.json();
-  assert.equal(body.error, "database not configured");
+  assert.equal(body.error, "no database configured");
 });
 
 test("/visits returns the count and server hostname", async () => {
@@ -195,8 +195,101 @@ test("/visits returns 500 when the database counter fails", async () => {
     assert.equal(res.status, 500);
 
     const body = await res.json();
-    assert.equal(body.error, "database error");
+    assert.equal(body.error, "database unavailable");
   } finally {
     await new Promise((resolve) => testServer.close(resolve));
+  }
+});
+test("server exits when configuration is invalid", async () => {
+  const child = spawn("node", ["tools/server.js"], {
+    env: {
+      ...process.env,
+      PORT: "invalid"
+    },
+    stdio: ["ignore", "ignore", "pipe"]
+  });
+
+  let stderr = "";
+
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
+
+  const [code] = await once(child, "exit");
+
+  assert.equal(code, 1);
+  assert.match(stderr, /PORT must be a whole number/);
+});
+
+test("server exits when database initialization fails", async () => {
+  const child = spawn("node", ["tools/server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      DB_URL: "postgres://test:test@127.0.0.1:1/test"
+    },
+    stdio: ["ignore", "ignore", "pipe"]
+  });
+
+  let stderr = "";
+
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
+
+  const [code] = await once(child, "exit");
+
+  assert.equal(code, 1);
+  assert.match(stderr, /cannot reach the database/);
+});
+
+test("server handles SIGINT and shuts down gracefully", async () => {
+  const child = spawn("node", ["tools/server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      APP_ENV: "test"
+    },
+    stdio: ["ignore", "pipe", "ignore"]
+  });
+
+  let stdout = "";
+
+  const started = new Promise((resolve, reject) => {
+    child.stdout.setEncoding("utf8");
+
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+
+      if (stdout.includes('"message":"Server started"')) {
+        resolve();
+      }
+    });
+
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code !== null && code !== 0) {
+        reject(new Error("Server exited before starting"));
+      }
+    });
+  });
+
+  try {
+    await started;
+
+    child.kill("SIGINT");
+
+    const [code] = await once(child, "exit");
+
+    assert.equal(code, 0);
+    assert.match(stdout, /shutting down/);
+    assert.match(stdout, /stopped/);
+  } finally {
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await once(child, "exit");
+    }
   }
 });

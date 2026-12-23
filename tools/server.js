@@ -3,11 +3,10 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const os = require("node:os");
 const { loadConfig } = require("./config");
-const { visitCounter } = require("./db");
 const { version } = require("../package.json");
-
+const os = require('os');
+const { visitCounter } = require('./db');
 // Structured JSON logging
 function log(fields) {
   console.log(JSON.stringify({
@@ -18,7 +17,7 @@ function log(fields) {
 }
 
 // Create HTTP server
-function createServer(config, counter) {
+function createServer(config,counter) {
   return http.createServer((req, res) => {
     const started = Date.now();
 
@@ -33,34 +32,43 @@ function createServer(config, counter) {
     const { pathname } = new URL(req.url, "http://localhost");
 
     if (pathname === "/health") {
-      sendJson(res, 200, {
+      res.writeHead(200, {
+        "content-type": "application/json"
+      });
+
+      res.end(JSON.stringify({
         status: "ok",
         version,
         env: config.appEnv
-      });
+      }));
       return;
     }
+   if (pathname === '/visits') {
+  	 if (!counter) {
+   		 return sendJson(res, 503, {
+     			 error: 'no database configured'
+   		 });
+  	}
 
-    if (pathname === "/visits") {
-      if (!counter) {
-        sendJson(res, 503, { error: "database not configured" });
-        return;
-      }
+ 	 counter.hit().then(
+   		 (visits) => sendJson(res, 200, {
+     			 visits,
+     			 served_by: os.hostname()
+   		 }),
+   		 (err) => {
+     			 log({
+       				 msg: 'database error',
+       				 error: err.message
+     			 });
 
-      counter.hit()
-        .then((visits) => {
-          sendJson(res, 200, {
-            visits,
-            served_by: os.hostname()
-          });
-        })
-        .catch((err) => {
-          console.error("Visit counter failed:", err.message);
-          sendJson(res, 500, { error: "database error" });
-        });
-      return;
-    }
+     			 sendJson(res, 500, {
+       				 error: 'database unavailable'
+     			 });
+    		}
+ 	 );
 
+ 	 return;
+}
     if (pathname === "/") {
       fs.readdir(config.siteDir, (err, names) => {
         const pages = (names || []).filter((name) =>
@@ -93,15 +101,6 @@ function createServer(config, counter) {
   });
 }
 
-// Send JSON response
-function sendJson(res, status, data) {
-  res.writeHead(status, {
-    "content-type": "application/json"
-  });
-
-  res.end(JSON.stringify(data));
-}
-
 // Send HTML response
 function sendHtml(res, body) {
   res.writeHead(200, {
@@ -110,7 +109,13 @@ function sendHtml(res, body) {
 
   res.end(body);
 }
+function sendJson(res, status, body) {
+  res.writeHead(status, {
+    'content-type': 'application/json'
+  });
 
+  res.end(JSON.stringify(body));
+}
 // Start server
 function start(config, counter) {
   const server = createServer(config, counter);
@@ -123,28 +128,16 @@ function start(config, counter) {
 
   return server;
 }
-
 // Graceful shutdown
 function shutdown(server, signal, counter) {
-  log({
-    message: "Shutting down",
-    signal
-  });
+  log({ msg: 'shutting down', signal });
 
-  server.close(async () => {
-    log({ message: "Server closed" });
+  server.close(() => {
+    log({ msg: 'stopped' });
 
-    if (counter) {
-      try {
-        await counter.end();
-        log({ message: "Database pool closed" });
-      } catch (err) {
-        console.error("Database shutdown failed:", err.message);
-      }
-    }
+    if (counter) counter.end();
   });
 }
-
 module.exports = { createServer, start, shutdown };
 
 // Run only when executed directly
@@ -160,29 +153,36 @@ if (require.main === module) {
 
   let counter = null;
 
-  async function run() {
-    if (config.dbUrl) {
-      const { Pool } = require("pg");
-      const pool = new Pool({ connectionString: config.dbUrl });
-      counter = visitCounter(pool);
+  if (config.dbUrl) {
+    const { Pool } = require('pg');
 
-      try {
-        await counter.init();
-      } catch (err) {
-        console.error(`cannot reach the database: ${err.message}`);
-        await counter.end().catch(() => {});
-        process.exit(1);
-      }
-    }
-
-    const server = start(config, counter);
-
-    process.on("SIGTERM", () => shutdown(server, "SIGTERM", counter));
-    process.on("SIGINT", () => shutdown(server, "SIGINT", counter));
+    counter = visitCounter(
+      new Pool({
+        connectionString: config.dbUrl
+      })
+    );
   }
 
-  run().catch((err) => {
-    console.error(err.message);
+  Promise.resolve(counter && counter.init()).then(() => {
+    const server = start(config, counter);
+
+    process.on('SIGTERM', () =>
+      shutdown(server, 'SIGTERM', counter)
+    );
+
+    process.on('SIGINT', () =>
+      shutdown(server, 'SIGINT', counter)
+    );
+
+  }, (err) => {
+    const why = err.errors
+      ? err.errors.map((e) => e.message).join(', ')
+      : err.message;
+
+    console.error(
+      `cannot reach the database: ${why}`
+    );
+
     process.exit(1);
   });
 }

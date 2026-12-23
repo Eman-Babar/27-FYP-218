@@ -1,5 +1,6 @@
-# compose.yaml — Lab 10 model answer: proxy -> app (one or more copies) -> db.
-# The password comes from .env, which is never committed.
+
+# Lab 10: Nginx proxy -> two app replicas -> PostgreSQL
+
 services:
   proxy:
     image: nginx:1.29-alpine
@@ -19,6 +20,7 @@ services:
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/health"]
       interval: 5s
+      timeout: 5s
       retries: 5
     depends_on:
       db:
@@ -34,7 +36,9 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U site -d site"]
       interval: 5s
+      timeout: 5s
       retries: 10
 
 volumes:
   pgdata:
+
