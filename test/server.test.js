@@ -142,7 +142,7 @@ test("/visits returns 503 when no database counter is configured", async () => {
   assert.equal(res.status, 503);
 
   const body = await res.json();
-  assert.equal(body.error, "database not configured");
+  assert.equal(body.error, "no database configured");
 });
 
 test("/visits returns the count and server hostname", async () => {
@@ -195,7 +195,7 @@ test("/visits returns 500 when the database counter fails", async () => {
     assert.equal(res.status, 500);
 
     const body = await res.json();
-    assert.equal(body.error, "database error");
+    assert.equal(body.error, "database unavailable");
   } finally {
     await new Promise((resolve) => testServer.close(resolve));
   }
