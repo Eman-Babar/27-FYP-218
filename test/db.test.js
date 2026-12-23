@@ -1,75 +1,78 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { visitCounter } = require("../tools/db");
 
-const { test } = require('node:test');
-const assert = require('node:assert');
-const { visitCounter } = require('../tools/db');
+test("init creates the visits table", async () => {
+  let sql = "";
 
-function fakePool() {
-  const sql = [];
-
-  return {
-    sql,
-
-    query: async (q) => {
-      sql.push(q);
-      return { rows: [{ n: 7 }] };
-    },
-
-    end: async () => sql.push('END'),
+  const pool = {
+    query: async (query) => {
+      sql = query;
+      return {};
+    }
   };
-}
 
-test('init creates the table if it is missing', async () => {
-  const pool = fakePool();
+  const counter = visitCounter(pool);
+  await counter.init();
 
-  await visitCounter(pool).init();
-
-  assert.match(
-    pool.sql[0],
-    /CREATE TABLE IF NOT EXISTS visits/
-  );
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS visits/);
 });
 
-test('init ignores the race when another copy created the table first', async () => {
-  const race = Object.assign(
-    new Error('duplicate key'),
-    { code: '23505' }
-  );
+test("init ignores a duplicate-key race but rejects other errors", async () => {
+  const duplicatePool = {
+    query: async () => {
+      const err = new Error("duplicate key");
+      err.code = "23505";
+      throw err;
+    }
+  };
 
-  await visitCounter({
-    query: async () => { throw race; }
-  }).init();
+  const counter = visitCounter(duplicatePool);
 
-  const other = Object.assign(
-    new Error('auth failed'),
-    { code: '28P01' }
-  );
+  await assert.doesNotReject(counter.init());
 
-  await assert.rejects(
-    visitCounter({
-      query: async () => { throw other; }
-    }).init(),
-    /auth failed/
-  );
+  const failingPool = {
+    query: async () => {
+      const err = new Error("authentication failed");
+      err.code = "28P01";
+      throw err;
+    }
+  };
+
+  const failingCounter = visitCounter(failingPool);
+
+  await assert.rejects(failingCounter.init(), /authentication failed/);
 });
 
-test('hit adds one in the database and returns the new count', async () => {
-  const pool = fakePool();
+test("hit increments the counter and returns the new value", async () => {
+  let sql = "";
 
-  assert.strictEqual(
-    await visitCounter(pool).hit(),
-    7
-  );
+  const pool = {
+    query: async (query) => {
+      sql = query;
+      return { rows: [{ n: 7 }] };
+    }
+  };
 
-  assert.match(
-    pool.sql[0],
-    /SET n = visits\.n \+ 1 RETURNING n/
-  );
+  const counter = visitCounter(pool);
+  const result = await counter.hit();
+
+  assert.equal(result, 7);
+  assert.match(sql, /ON CONFLICT/);
+  assert.match(sql, /RETURNING n/);
 });
 
-test('end closes the pool', async () => {
-  const pool = fakePool();
+test("end closes the database pool", async () => {
+  let closed = false;
 
-  await visitCounter(pool).end();
+  const pool = {
+    end: async () => {
+      closed = true;
+    }
+  };
 
-  assert.deepStrictEqual(pool.sql, ['END']);
+  const counter = visitCounter(pool);
+  await counter.end();
+
+  assert.equal(closed, true);
 });

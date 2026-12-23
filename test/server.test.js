@@ -135,55 +135,68 @@ test("server starts from command line and responds to health checks", async () =
   }
 });
 
-test('/visits without a database is a 503', async () => {
+
+test("/visits returns 503 when no database counter is configured", async () => {
   const res = await fetch(`${base}/visits`);
 
-  assert.strictEqual(res.status, 503);
-});
-
-test('/visits returns the count from the counter', async () => {
-  const counter = { hit: async () => 5 };
-
-  const s = start(
-    { port: 0, siteDir: os.tmpdir(), appEnv: 'test' },
-    counter
-  );
-
-  await once(s, 'listening');
-
-  const res = await fetch(
-    `http://localhost:${s.address().port}/visits`
-  );
+  assert.equal(res.status, 503);
 
   const body = await res.json();
-
-  assert.strictEqual(body.visits, 5);
-  assert.strictEqual(body.served_by, os.hostname());
-
-  shutdown(s, 'test');
-  await once(s, 'close');
+  assert.equal(body.error, "database not configured");
 });
 
-test('a database error is a 500, not a crash', async () => {
+test("/visits returns the count and server hostname", async () => {
+  const counter = {
+    hit: async () => 5
+  };
+
+  const testServer = start({
+    port: 0,
+    siteDir: "out",
+    appEnv: "test"
+  }, counter);
+
+  await once(testServer, "listening");
+
+  try {
+    const url = `http://localhost:${testServer.address().port}`;
+    const res = await fetch(`${url}/visits`);
+
+    assert.equal(res.status, 200);
+
+    const body = await res.json();
+
+    assert.equal(body.visits, 5);
+    assert.equal(body.served_by, os.hostname());
+  } finally {
+    await new Promise((resolve) => testServer.close(resolve));
+  }
+});
+
+test("/visits returns 500 when the database counter fails", async () => {
   const counter = {
     hit: async () => {
-      throw new Error('gone');
+      throw new Error("database unavailable");
     }
   };
 
-  const s = start(
-    { port: 0, siteDir: os.tmpdir(), appEnv: 'test' },
-    counter
-  );
+  const testServer = start({
+    port: 0,
+    siteDir: "out",
+    appEnv: "test"
+  }, counter);
 
-  await once(s, 'listening');
+  await once(testServer, "listening");
 
-  const res = await fetch(
-    `http://localhost:${s.address().port}/visits`
-  );
+  try {
+    const url = `http://localhost:${testServer.address().port}`;
+    const res = await fetch(`${url}/visits`);
 
-  assert.strictEqual(res.status, 500);
+    assert.equal(res.status, 500);
 
-  shutdown(s, 'test');
-  await once(s, 'close');
+    const body = await res.json();
+    assert.equal(body.error, "database error");
+  } finally {
+    await new Promise((resolve) => testServer.close(resolve));
+  }
 });
