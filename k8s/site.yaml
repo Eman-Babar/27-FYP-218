@@ -1,4 +1,4 @@
-# k8s/site.yaml - the app: a Deployment keeps the copies, a Service names them.
+# k8s/site.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,9 +7,9 @@ spec:
   replicas: 5
   selector:
     matchLabels: { app: site }
-  template:        # the Pod to copy
+  template:
     metadata:
-      labels: { app: site }    # must match the selector above
+      labels: { app: site }
     spec:
       containers:
         - name: app
@@ -19,7 +19,7 @@ spec:
           env:
             - name: APP_ENV
               value: kubernetes
-            - name: DB_PASSWORD    # must come before DB_URL, which uses it 
+            - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef: { name: site-db, key: DB_PASSWORD }
             - name: DB_URL
@@ -37,10 +37,10 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata:        # the DNS name inside the cluster
+metadata:
   name: site
 spec:
   selector: { app: site }
   ports:
-    - port: 80        # what clients use
-      targetPort: 3000      # what the container listens on
+    - port: 80
+      targetPort: 3000
