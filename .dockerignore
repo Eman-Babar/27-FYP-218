@@ -6,4 +6,4 @@ coverage
 .git
 .github
 
-.env
+.env*
