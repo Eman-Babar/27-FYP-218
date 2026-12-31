@@ -7,6 +7,7 @@ const { loadConfig } = require("./config");
 const { version } = require("../package.json");
 const os = require('os');
 const { visitCounter } = require('./db');
+
 // Structured JSON logging
 function log(fields) {
   console.log(JSON.stringify({
@@ -79,7 +80,9 @@ function createServer(config,counter) {
           `<p><a href="/${page}">${page}</a></p>`
         );
 
-        sendHtml(res, links.join("\n"));
+        const banner = config.banner
+          ? `<p><strong>${escapeHtml(config.banner)}</strong></p>\n` : '';
+        sendHtml(res, banner + links.join('\n'));
       });
       return;
     }
@@ -99,6 +102,11 @@ function createServer(config,counter) {
       sendHtml(res, body);
     });
   });
+}
+
+// The banner is text from the environment, so "<" must not become a tag.
+function escapeHtml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 }
 
 // Send HTML response

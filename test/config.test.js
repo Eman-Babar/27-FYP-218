@@ -8,7 +8,8 @@ test("defaults when nothing is set", () => {
     port: 3000,
     siteDir: "out",
     appEnv: "development",
-    dbUrl: null
+    dbUrl: null,
+    banner: ''
   });
 });
 
@@ -17,14 +18,16 @@ test("the environment overrides the defaults", () => {
     PORT: "8080",
     SITE_DIR: "public",
     APP_ENV: "qa",
-    DB_URL: "postgres://test:test@localhost:5432/test"
+    DB_URL: "postgres://test:test@localhost:5432/test",
+    BANNER: "Hello"
   });
 
   assert.deepStrictEqual(config, {
     port: 8080,
     siteDir: "public",
     appEnv: "qa",
-    dbUrl: "postgres://test:test@localhost:5432/test"
+    dbUrl: "postgres://test:test@localhost:5432/test",
+    banner: "Hello"
   });
 });
 
