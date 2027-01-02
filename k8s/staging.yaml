@@ -10,4 +10,4 @@ metadata:
   namespace: staging
 data:
   APP_ENV: staging
-  BANNER: "STAGING - reset every Friday"
+  BANNER: "STAGING - test data, safe to break"
