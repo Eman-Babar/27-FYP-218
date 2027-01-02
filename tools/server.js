@@ -1,12 +1,11 @@
-#!/usr/bin/env node
 
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadConfig } = require("./config");
 const { version } = require("../package.json");
-const os = require('os');
-const { visitCounter } = require('./db');
+const os = require("os");
+const { visitCounter } = require("./db");
 
 // Structured JSON logging
 function log(fields) {
@@ -18,7 +17,7 @@ function log(fields) {
 }
 
 // Create HTTP server
-function createServer(config,counter) {
+function createServer(config, counter) {
   return http.createServer((req, res) => {
     const started = Date.now();
 
@@ -44,32 +43,34 @@ function createServer(config,counter) {
       }));
       return;
     }
-   if (pathname === '/visits') {
-  	 if (!counter) {
-   		 return sendJson(res, 503, {
-     			 error: 'no database configured'
-   		 });
-  	}
 
- 	 counter.hit().then(
-   		 (visits) => sendJson(res, 200, {
-     			 visits,
-     			 served_by: os.hostname()
-   		 }),
-   		 (err) => {
-     			 log({
-       				 msg: 'database error',
-       				 error: err.message
-     			 });
+    if (pathname === "/visits") {
+      if (!counter) {
+        return sendJson(res, 503, {
+          error: "no database configured"
+        });
+      }
 
-     			 sendJson(res, 500, {
-       				 error: 'database unavailable'
-     			 });
-    		}
- 	 );
+      counter.hit().then(
+        (visits) => sendJson(res, 200, {
+          visits,
+          served_by: os.hostname()
+        }),
+        (err) => {
+          log({
+            msg: "database error",
+            error: err.message
+          });
 
- 	 return;
-}
+          sendJson(res, 500, {
+            error: "database unavailable"
+          });
+        }
+      );
+
+      return;
+    }
+
     if (pathname === "/") {
       fs.readdir(config.siteDir, (err, names) => {
         const pages = (names || []).filter((name) =>
@@ -81,9 +82,12 @@ function createServer(config,counter) {
         );
 
         const banner = config.banner
-          ? `<p><strong>${escapeHtml(config.banner)}</strong></p>\n` : '';
-        sendHtml(res, banner + links.join('\n'));
+          ? `<p><strong>${escapeHtml(config.banner)}</strong></p>\n`
+          : "";
+
+        sendHtml(res, banner + links.join("\n"));
       });
+
       return;
     }
 
@@ -104,9 +108,9 @@ function createServer(config,counter) {
   });
 }
 
-// The banner is text from the environment, so "<" must not become a tag.
+// Escape environment-provided text before displaying it as HTML
 function escapeHtml(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 }
 
 // Send HTML response
@@ -117,13 +121,16 @@ function sendHtml(res, body) {
 
   res.end(body);
 }
+
+// Send JSON response
 function sendJson(res, status, body) {
   res.writeHead(status, {
-    'content-type': 'application/json'
+    "content-type": "application/json"
   });
 
   res.end(JSON.stringify(body));
 }
+
 // Start server
 function start(config, counter) {
   const server = createServer(config, counter);
@@ -136,16 +143,18 @@ function start(config, counter) {
 
   return server;
 }
+
 // Graceful shutdown
 function shutdown(server, signal, counter) {
-  log({ msg: 'shutting down', signal });
+  log({ msg: "shutting down", signal });
 
   server.close(() => {
-    log({ msg: 'stopped' });
+    log({ msg: "stopped" });
 
     if (counter) counter.end();
   });
 }
+
 module.exports = { createServer, start, shutdown };
 
 // Run only when executed directly
@@ -162,14 +171,17 @@ if (require.main === module) {
   let counter = null;
 
   if (config.dbUrl) {
-    const { Pool } = require('pg');
+    const { Pool } = require("pg");
 
-    const pool = new Pool({ connectionString: config.dbUrl });
+    const pool = new Pool({
+      connectionString: config.dbUrl
+    });
 
-     // Without this handler, losing an idle connection crashes the process.
-    // The pool opens a new connection on the next query, so only log it.
-    pool.on('error', (err) => log({
-      msg: 'database connection lost', error: err.message }));
+    // Log lost idle connections without crashing the process
+    pool.on("error", (err) => log({
+      msg: "database connection lost",
+      error: err.message
+    }));
 
     counter = visitCounter(pool);
   }
@@ -177,23 +189,22 @@ if (require.main === module) {
   Promise.resolve(counter && counter.init()).then(() => {
     const server = start(config, counter);
 
-    process.on('SIGTERM', () =>
-      shutdown(server, 'SIGTERM', counter)
+    process.on("SIGTERM", () =>
+      shutdown(server, "SIGTERM", counter)
     );
 
-    process.on('SIGINT', () =>
-      shutdown(server, 'SIGINT', counter)
+    process.on("SIGINT", () =>
+      shutdown(server, "SIGINT", counter)
     );
 
   }, (err) => {
     const why = err.errors
-      ? err.errors.map((e) => e.message).join(', ')
+      ? err.errors.map((e) => e.message).join(", ")
       : err.message;
 
-    console.error(
-      `cannot reach the database: ${why}`
-    );
+    console.error(`cannot reach the database: ${why}`);
 
     process.exit(1);
   });
 }
+
